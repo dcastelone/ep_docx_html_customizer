@@ -11,7 +11,7 @@ Module._load = function(request, parent, isMain) {
   if (request === 'mime') return {getType: () => 'application/octet-stream'};
   return originalLoad.call(this, request, parent, isMain);
 };
-const {customizeDocument, DELIMITER, ZWSP} = require('../transform_common');
+const {customizeDocument, isOwnHostedImage, DELIMITER, ZWSP} = require('../transform_common');
 const {collectContentPre} = require('../static/js/clipboard');
 Module._load = originalLoad;
 
@@ -113,4 +113,30 @@ test('emits copied Etherpad table rows as sibling lines and preserves nested sty
   assert.ok(children[1].querySelector('.hyperlink b > i'));
   assert.ok(children[2].querySelector('sub'));
   assert.ok(children[2].querySelector('sup'));
+});
+
+test('recognizes images already in the private image store', () => {
+  const delivery = {
+    mode: 'signed_cookie',
+    baseURL: 'https://files.example.org/images/',
+    legacyBaseURLs: ['https://legacy.example.net/'],
+  };
+  assert.equal(isOwnHostedImage('https://files.example.org/images/g.abc$pad/one.png', delivery), true);
+  assert.equal(isOwnHostedImage('https://legacy.example.net/g.abc$pad/one.png', delivery), true);
+  assert.equal(isOwnHostedImage('https://files.example.org/images', delivery), false);
+  assert.equal(isOwnHostedImage('https://files.example.org/uploads/one.png', delivery), false);
+  assert.equal(isOwnHostedImage('https://files.example.org/images/../uploads/one.png', delivery), false);
+  assert.equal(isOwnHostedImage('https://files.example.org.evil.test/images/one.png', delivery), false);
+  assert.equal(isOwnHostedImage('http://files.example.org/images/one.png', delivery), false);
+  assert.equal(isOwnHostedImage('data:image/png;base64,AAAA', delivery), false);
+  assert.equal(isOwnHostedImage('not a url', delivery), false);
+});
+
+test('never treats an image as own-hosted without signed-cookie delivery', () => {
+  const url = 'https://files.example.org/images/g.abc$pad/one.png';
+  assert.equal(isOwnHostedImage(url, {mode: 'public'}), false);
+  assert.equal(isOwnHostedImage(url, {mode: 'public', baseURL: 'https://files.example.org/images/'}), false);
+  assert.equal(isOwnHostedImage(url, {mode: 'signed_cookie'}), false);
+  assert.equal(isOwnHostedImage(url, null), false);
+  assert.equal(isOwnHostedImage(url, undefined), false);
 });

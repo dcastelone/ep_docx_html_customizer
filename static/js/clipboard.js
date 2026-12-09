@@ -5,7 +5,7 @@
 // synchronously inserts formatted HTML. Capture the event first so rich table
 // clipboard content is not inserted once by core and again by this plugin.
 
-const {customizeDocument, uploadImageToS3Browser} = require('../../transform_common');
+const {customizeDocument, uploadImageToS3Browser, isOwnHostedImage} = require('../../transform_common');
 
 // ADD: Constants matching ep_tables5 for table detection & delimiter cleanup
 const ATTR_TABLE_JSON = 'tbljson';
@@ -235,6 +235,11 @@ exports.postAceInit = (hook, context) => {
           const m = sp.className.match(/image:([^ ]+)/);
           if (!m) return;
           let url = decodeURIComponent(m[1]);
+          // An image already in this deployment's private image store cannot be
+          // fetched by script (no signed cookies) and needs no second copy.
+          const delivery = (typeof clientVars !== 'undefined' && clientVars.ep_images_extended)
+            ? clientVars.ep_images_extended.delivery : null;
+          if (isOwnHostedImage(url, delivery)) return;
           try {
             let blob;
             const padId = (typeof clientVars !== 'undefined') ? clientVars.padId : 'clipboard';

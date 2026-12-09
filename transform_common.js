@@ -63,6 +63,32 @@ const DELIMITER = '\u241F';
 const ZWSP = '\u200B';
 
 /**
+ * True when a pasted image already lives in this deployment's own image store.
+ *
+ * With signed-cookie delivery (ep_images_extended) the store is private: a
+ * script fetch sends no CloudFront cookies and the server-side proxy has none,
+ * so such an image can never be downloaded for re-upload. It is already where
+ * an upload would put it, so the paste keeps the reference unchanged.
+ *
+ * @param {string} url - The decoded image URL from the clipboard span
+ * @param {object} delivery - clientVars.ep_images_extended.delivery
+ * @returns {boolean}
+ */
+function isOwnHostedImage(url, delivery) {
+  if (!delivery || delivery.mode !== 'signed_cookie' || typeof url !== 'string') return false;
+  let parsed;
+  try { parsed = new URL(url); } catch (_) { return false; }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+  const legacy = Array.isArray(delivery.legacyBaseURLs) ? delivery.legacyBaseURLs : [];
+  return [delivery.baseURL, ...legacy].some((value) => {
+    let base;
+    try { base = new URL(value); } catch (_) { return false; }
+    const prefix = base.pathname.endsWith('/') ? base.pathname : `${base.pathname}/`;
+    return parsed.origin === base.origin && parsed.pathname.startsWith(prefix);
+  });
+}
+
+/**
  * Upload an image to S3 using the existing ep_images_extended endpoint (browser environment)
  * @param {Blob} blob - The image blob
  * @param {string} filename - The filename to use
@@ -820,4 +846,4 @@ function customizeDocument(document, options = {}) {
   return modified;
 }
 
-module.exports = {customizeDocument, uploadImageToS3Browser, DELIMITER, ZWSP, fetchWithCorsProxy}; 
+module.exports = {customizeDocument, uploadImageToS3Browser, isOwnHostedImage, DELIMITER, ZWSP, fetchWithCorsProxy}; 
