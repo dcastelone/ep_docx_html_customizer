@@ -14,3 +14,12 @@ verifyDepsBeforeRun: error
 verifyStoreIntegrity: true
 strictStorePkgContentCheck: true
 savePrefix: ''
+# Security overrides for the source checks of the published 0.1.76 line only
+# (they do not travel with the npm package). jsdom 22.1.0 asks for ws ^8.13.0
+# and parse5 ^7.1.2; GHSA-37g9-w4hg-h9qr is fixed in ws 8.23.0 and
+# GHSA-wp8c-jm64-5g84 has no 7.x fix (patched in parse5 8.1.1). parse5 8 only
+# changed to ESM-only packaging, which jsdom's require() loads on Node
+# ^20.19, ^22.12 and 24. 0.1.77 moves jsdom itself; drop these with it.
+overrides:
+  jsdom>ws: 8.23.1
+  jsdom>parse5: 8.1.1
